@@ -1,18 +1,21 @@
 // A CityJSON file of trees placed from geometry templates, for measuring how
 // implicit geometry is drawn.
 //
-//   node scripts/performance/make-template-forest.mjs <count> <out.city.json>
+//   node scripts/performance/make-template-forest.mjs <count> <out.city.json> [--semantics]
 //
 // Two templates (a broadleaf with a round crown, a conifer with a cone), each
 // a trunk and a crown of single-ring surfaces, in local metres. `count`
 // SolitaryVegetationObjects stand on a 12 m grid centred on Delft (EPSG:7415),
 // each a GeometryInstance with a rotation about Z and a uniform scale from a
 // seeded generator, so the same count always writes the same bytes.
+// `--semantics` types each trunk surface as a WallSurface and each crown
+// surface as a RoofSurface, so that styles, which colour roofs, show on a tree.
 
 import fs from "node:fs";
 
 const count = Number(process.argv[2]);
 const out = process.argv[3];
+const semantics = process.argv.includes("--semantics");
 if (!Number.isInteger(count) || count <= 0 || !out) {
   console.error("usage: make-template-forest.mjs <count> <out.city.json>");
   process.exit(2);
@@ -102,10 +105,20 @@ const conifer = [
     12,
   ),
 ];
+/** A trunk is a fan and a band of 8 surfaces each. */
+const TRUNK_SURFACES = 16;
 const templates = [broadleaf, conifer].map((boundaries) => ({
   type: "MultiSurface",
   lod: "2",
   boundaries,
+  ...(semantics
+    ? {
+        semantics: {
+          surfaces: [{ type: "WallSurface" }, { type: "RoofSurface" }],
+          values: boundaries.map((_, i) => (i < TRUNK_SURFACES ? 0 : 1)),
+        },
+      }
+    : {}),
 }));
 
 const SPACING = 12;

@@ -33,6 +33,33 @@ to the GPU. 200,000 trees load.**
 - What still grows with the surfaces: every placed surface keeps a style slot
   (112 or 88 per tree), which is where the heap above the empty app goes.
 
+## Style per surface and per instance
+
+A layer's template styling is per surface (the default) or per instance. The
+same page was switched between the two, on a forest written with
+`--semantics` (trunks are WallSurface, crowns RoofSurface, so that a style,
+which colours roofs, shows). Heap is `usedJSHeapSize` after a forced
+collection, 8 s after each step.
+
+| Trees  | Styling      | Heap, coloured by surface type | Heap, with a rule on `height` |
+| ------ | ------------ | ------------------------------ | ----------------------------- |
+| 10,000 | per surface  | 229 MB                         | 246 MB                        |
+| 10,000 | per instance | 216 MB                         | 254 MB                        |
+| 50,000 | per surface  | 638 MB                         | 701 MB                        |
+| 50,000 | per instance | 503 MB                         | 719 MB                        |
+
+- Per instance holds about 130 MB less at 50,000 trees once a restyle has
+  settled. Straight after a rule is applied the two are level, because the
+  rule's evaluation still places each instance's surfaces to read them.
+- `style-per-surface.png` and `style-per-instance.png` are the same rule
+  (`height > 9`, red): per surface it colours the crowns of the tall trees,
+  per instance the whole tree.
+- Selecting one surface of every third tree highlights that surface per
+  surface and the whole tree per instance. Hiding by type and showing again
+  work in both.
+- The time a restyle takes was not separable from the software rasteriser on
+  this host.
+
 ## Method
 
 `node scripts/performance/make-template-forest.mjs <count> <out>` writes the
@@ -48,6 +75,8 @@ build from inside the forest, photoreal and with the cartoon theme's edges.
 
 ## Not measured
 
+- Picking and hover with a pointer: a headless click selected nothing in
+  either build, so they rest on the unit tests.
 - Frame time on a GPU.
 - A streamed source (FlatCityBuf or CityParquet) with templates in a browser;
   the unit tests cover the cell path.
