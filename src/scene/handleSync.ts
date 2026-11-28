@@ -22,6 +22,7 @@ import {
   compileStyleExpression,
   type AppearanceTheme,
   type CityModel,
+  type TemplateStyle,
 } from "@cityjson/navara-core";
 import type {
   CityModelHandle,
@@ -82,6 +83,9 @@ export interface LiveLayer {
    *  VALUE — the store may hand out a fresh but equal object on restore.
    *  Unset reads as `null` (plain colours), the mesh's own default. */
   appearance?: AppearanceTheme | null;
+  /** The template style last pushed (or seeded at add time). Unset reads as
+   *  "surface", the mesh's own default. */
+  templateStyle?: TemplateStyle;
   /** The `model` last pushed, by IDENTITY. Seeded (not pushed) on the add
    *  path: `registry.add` builds the mesh from exactly this model.
    *  `layerStore.mergeAttributes` produces a NEW model whenever a processing
@@ -167,6 +171,7 @@ export function syncLayers(
           // Seeded, not pushed: `registry.add` builds the handle already
           // drawing this theme, from exactly this model.
           appearance: layer.selectedAppearance,
+          templateStyle: layer.templateStyle ?? "surface",
           model: layer.model,
         };
         live.set(layer.id, entry);
@@ -204,6 +209,11 @@ export function syncLayers(
     if (!appearanceThemesEqual(entry.appearance, layer.selectedAppearance)) {
       entry.appearance = layer.selectedAppearance;
       entry.handle.setAppearance(layer.selectedAppearance);
+    }
+    const templateStyle = layer.templateStyle ?? "surface";
+    if ((entry.templateStyle ?? "surface") !== templateStyle) {
+      entry.templateStyle = templateStyle;
+      entry.handle.setTemplateStyle(templateStyle);
     }
     if (themeStyle !== undefined && entry.themeStyle !== themeStyle) {
       entry.themeStyle = themeStyle;
@@ -350,6 +360,9 @@ export interface StreamInteractionHandle extends InteractionHandle {
   /** Bakes the theme into every resident cell on the next commit (a swap,
    *  like a hidden-type change); `null` for plain colours. */
   setAppearance(theme: AppearanceTheme | null): void;
+  /** Bakes the template style into every resident cell on the next commit
+   *  (a swap, like an appearance change). */
+  setTemplateStyle(style: TemplateStyle): void;
   /** Fires after each cell commit; returns its own unsubscribe. Cells arrive
    *  long after any store change, so this — not a React dependency — is what
    *  tells the app to re-count triangles and re-apply the highlight. */
@@ -390,6 +403,7 @@ export interface StreamSyncMemo {
   themeStyle?: ThemeStyle;
   /** Compared by VALUE, like the static path's `LiveLayer.appearance`. */
   appearance?: AppearanceTheme | null;
+  templateStyle?: TemplateStyle;
 }
 
 /**
@@ -469,6 +483,11 @@ export function syncStreamState(
   if (!appearanceThemesEqual(memo.appearance, layer.selectedAppearance)) {
     memo.appearance = layer.selectedAppearance;
     handle.setAppearance(layer.selectedAppearance);
+  }
+  const templateStyle = layer.templateStyle ?? "surface";
+  if (memo.templateStyle !== templateStyle) {
+    memo.templateStyle = templateStyle;
+    handle.setTemplateStyle(templateStyle);
   }
   // Same optional-means-"no theme to push" contract as `syncLayers`, and the
   // same identity comparison: one frozen style object per theme.

@@ -789,3 +789,62 @@ describe("StyleSection — a rule draft opened from outside the editor", () => {
     expect(screen.queryByText("+ Add rule")).toBeNull();
   });
 });
+
+describe("StyleSection — Template styling", () => {
+  function templateSelect(): HTMLSelectElement | null {
+    return screen.queryByRole("combobox", {
+      name: "Template styling",
+    }) as HTMLSelectElement | null;
+  }
+
+  const withTemplates = (): CityModel => ({
+    ...emptyModel(),
+    implicitTemplates: new Map([[0, {} as never]]),
+  });
+
+  it("is hidden for a layer whose model has no templates", () => {
+    render(<StyleSection item={city(cityLayer())} />);
+    expect(templateSelect()).toBeNull();
+  });
+
+  it("is shown for a layer whose model has templates, per surface by default, and writes the choice", () => {
+    render(<StyleSection item={city(cityLayer({ model: withTemplates() }))} />);
+    const select = templateSelect()!;
+    expect(select.value).toBe("surface");
+    expect(Array.from(select.options).map((o) => [o.value, o.text])).toEqual([
+      ["surface", "Per surface"],
+      ["instance", "Per instance"],
+    ]);
+    expect(
+      screen.getByText(
+        "Per instance uses less memory and colours each placed object as a whole.",
+      ),
+    ).toBeTruthy();
+    fireEvent.change(select, { target: { value: "instance" } });
+    expect(readLayer().templateStyle).toBe("instance");
+    expect(templateSelect()!.value).toBe("instance");
+  });
+
+  it("is shown for a streamed layer once the stream reports templates", () => {
+    render(
+      <StyleSection
+        item={city(
+          cityLayer({ name: "Delft stream", source: STREAMED_SOURCE }),
+        )}
+      />,
+    );
+    expect(templateSelect()).toBeNull();
+    act(() => {
+      useStreamStore.setState({
+        streams: { L: { instancedTemplates: false } as never },
+      });
+    });
+    expect(templateSelect()).toBeNull();
+    act(() => {
+      useStreamStore.setState({
+        streams: { L: { instancedTemplates: true } as never },
+      });
+    });
+    expect(templateSelect()).not.toBeNull();
+  });
+});

@@ -12,7 +12,8 @@ import { useState } from "react";
  *    whole layer. The select is the layer's `colorBy` and nothing else reads
  *    or writes that mode — it replaced the rule editor's own On/Off checkbox
  *    (R10), which was a second answer to the same question and could disagree
- *    with this one;
+ *    with this one. A layer that places implicit-geometry templates also
+ *    offers "Template styling": per surface, or per placed instance;
  *  - a VECTOR layer has the flat per-layer style plus its opacity;
  *  - a RASTER layer has opacity and nothing else: its pixels arrive already
  *    drawn;
@@ -22,7 +23,9 @@ import { useState } from "react";
  * engine offers no handle for either (see `docs/architecture-notes.md`), and
  * a control that cannot do anything is worse than its absence.
  */
+import type { TemplateStyle } from "@cityjson/navara-core";
 import { useLayerStore } from "../../features/layers/layerStore";
+import { useStreamStore } from "../../features/streaming/streamStore";
 import {
   COLOR_BY_MODES,
   seedStyleExpression,
@@ -57,6 +60,11 @@ const MODE_PHRASES: Readonly<Record<ColorBy, string>> = {
   rules: "Color roof surfaces by rules",
   single: "Color roof surfaces with one colour",
   expression: "Color surfaces by an expression",
+};
+
+const TEMPLATE_STYLE_LABELS: Readonly<Record<TemplateStyle, string>> = {
+  surface: "Per surface",
+  instance: "Per instance",
 };
 
 export function StyleSection({ item }: { readonly item: ActiveLayer }) {
@@ -106,7 +114,17 @@ function CityStyleFields({ layerId }: { readonly layerId: string }) {
   // (the processing card's "Style by result"), so nothing else would re-render
   // the section when it appears.
   const draftOpen = useRuleDraftStore((s) => s.drafts[layerId]?.open === true);
+  // A streamed layer's model is a stub, so whether it places templates is
+  // learned from the stream as cells arrive.
+  const streamedTemplates = useStreamStore(
+    (s) => s.streams[layerId]?.instancedTemplates === true,
+  );
+  const setTemplateStyle = useLayerStore((s) => s.setTemplateStyle);
   if (layer === undefined) return null;
+  const hasTemplates =
+    layer.source.access === "stream"
+      ? streamedTemplates
+      : (layer.model.implicitTemplates?.size ?? 0) > 0;
 
   // `?? "surface"` for a record that predates the field: the mode that paints
   // nothing is the safe reading of "we do not know", the same fail-safe
@@ -231,6 +249,31 @@ function CityStyleFields({ layerId }: { readonly layerId: string }) {
             }
           />
         </label>
+      )}
+
+      {hasTemplates && (
+        <>
+          <label className="style-field">
+            <span className="style-field-label">Template styling</span>
+            <select
+              className="rule-select"
+              value={layer.templateStyle ?? "surface"}
+              onChange={(e) =>
+                setTemplateStyle(layerId, e.target.value as TemplateStyle)
+              }
+            >
+              {(["surface", "instance"] as const).map((style) => (
+                <option key={style} value={style}>
+                  {TEMPLATE_STYLE_LABELS[style]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <p className="active-layer-note">
+            Per instance uses less memory and colours each placed object as a
+            whole.
+          </p>
+        </>
       )}
     </div>
   );

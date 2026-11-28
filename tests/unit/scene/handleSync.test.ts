@@ -41,6 +41,7 @@ function fakeHandle(id: string, triangles = 100) {
     setHiddenTypes: vi.fn(),
     setVisibleObjectIds: vi.fn(),
     setAppearance: vi.fn(),
+    setTemplateStyle: vi.fn(),
     setModel: vi.fn(),
     delete: vi.fn(),
   };
@@ -883,6 +884,7 @@ describe("syncStreamState", () => {
       setCameraSync: vi.fn(),
       setHiddenTypes: vi.fn(),
       setAppearance: vi.fn(),
+      setTemplateStyle: vi.fn(),
     };
   }
 
@@ -1050,6 +1052,7 @@ describe("colorBy", () => {
       setCameraSync: vi.fn(),
       setHiddenTypes: vi.fn(),
       setAppearance: vi.fn(),
+      setTemplateStyle: vi.fn(),
     };
   }
 
@@ -1202,6 +1205,7 @@ describe("Color by expression", () => {
       setCameraSync: vi.fn(),
       setHiddenTypes: vi.fn(),
       setAppearance: vi.fn(),
+      setTemplateStyle: vi.fn(),
     };
   }
 
@@ -1321,6 +1325,7 @@ describe("theme styles", () => {
       setHiddenTypes: vi.fn(),
       setVisibleObjectIds: vi.fn(),
       setAppearance: vi.fn(),
+      setTemplateStyle: vi.fn(),
       setThemeStyle: vi.fn(),
     };
   }

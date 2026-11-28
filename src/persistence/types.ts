@@ -1,4 +1,5 @@
 import { normalizeSelectedLods } from "../features/layers/selectedLods";
+import { normalizeTemplateStyle } from "../features/layers/templateStyle";
 import {
   normalizeTablePresentation,
   type TablePresentation,
@@ -19,6 +20,7 @@ import {
   isSupportedCityModelEncoding,
   type AppearanceTheme,
   type CityModelEncoding,
+  type TemplateStyle,
 } from "@cityjson/navara-core";
 import type { Rule } from "../features/rules/types";
 import {
@@ -203,6 +205,9 @@ export interface LayerSnapshot {
    *  colours. Absent in older snapshots — restore then picks the model's
    *  load default, exactly like a fresh load. Additive; version stays "3". */
   readonly appearance?: AppearanceTheme | null;
+  /** How placed implicit-geometry templates are coloured. Written only when
+   *  "instance"; absent reads as "surface". Optional, so the version stays. */
+  readonly templateStyle?: TemplateStyle;
   /** Present only for a streaming layer. */
   readonly stream?: StreamSourceSnapshot;
   /**
@@ -261,6 +266,8 @@ export interface NormalizedLayerSnapshot extends RawLayerSnapshot {
   readonly singleColor: string;
   readonly unmatchedColor: string;
   readonly styleExpression: LayerStyleExpression | null;
+  /** Validated by `normalizeLayers`: absent or unknown reads as "surface". */
+  readonly templateStyle: TemplateStyle;
   /** True when this layer streamed from a local `File`/`Blob` — that byte
    *  source cannot survive a reload, so the layer must be presented as an
    *  explicit "needs re-selection" placeholder rather than silently
@@ -303,6 +310,7 @@ export function normalizeLayers(
       rulesEnabled: l.rulesEnabled,
       styleExpression: l.styleExpression,
     });
+    const templateStyle = normalizeTemplateStyle(l.templateStyle);
     return l.stream?.kind === "file"
       ? {
           ...l,
@@ -314,6 +322,7 @@ export function normalizeLayers(
           tablePresentation,
           families,
           ...colorBy,
+          templateStyle,
           unavailable: true,
         }
       : {
@@ -326,6 +335,7 @@ export function normalizeLayers(
           tablePresentation,
           families,
           ...colorBy,
+          templateStyle,
         };
   });
 }

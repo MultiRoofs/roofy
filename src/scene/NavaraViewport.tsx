@@ -2561,6 +2561,7 @@ export const NavaraViewport = memo(
                 // the geometry it was saved with hidden.
                 hiddenTypes: layer.hiddenTypes,
                 appearance: layer.selectedAppearance,
+                templateStyle: layer.templateStyle ?? "surface",
                 // Texture images are the DATASET's: a relative `image` path
                 // resolves against the URL the layer came from, never against
                 // the app. A local file has no URL, so its relative images

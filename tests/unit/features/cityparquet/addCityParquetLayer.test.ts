@@ -89,6 +89,7 @@ function fakePlugin(): StreamPlugin & {
       onLadder: () => () => {},
       onTypes: () => () => {},
       onAppearanceThemes: () => () => {},
+      onInstancedTemplates: () => () => {},
       onCommit: () => () => {},
     } as unknown as StreamLayerHandle),
   );
@@ -152,6 +153,26 @@ describe("addCityParquetLayerFromUrl — object families", () => {
     // The families were registered BEFORE the row landed, so the table
     // lifecycle never built this layer a bare resident table (ruling S3).
     expect(mocks.enqueue).not.toHaveBeenCalled();
+  });
+
+  it("opens with the package's implicit-geometry sidecar, and keeps it for reopens", async () => {
+    const implicitGeometries = { url: `${URL_}implicit_geometries.parquet` };
+    mocks.decide.mockResolvedValue({
+      ...twoFamilyStream(),
+      implicitGeometries,
+    });
+    const plugin = fakePlugin();
+    const layerId = await addCityParquetLayerFromUrl(
+      URL_,
+      { name: "yokohama-shi" },
+      { resolveStreamPlugin: async () => plugin },
+    );
+    expect(plugin.openStream.mock.calls[0]![0].implicitGeometries).toEqual(
+      implicitGeometries,
+    );
+    expect(
+      useFamilyStore.getState().layers[layerId]!.implicitGeometries,
+    ).toEqual(implicitGeometries);
   });
 
   it("reopens a RESTORED choice of families, and returns to the saved family", async () => {
@@ -236,6 +257,7 @@ describe("addCityParquetLayerFromUrl — object families", () => {
         onLadder: () => () => {},
         onTypes: () => () => {},
         onAppearanceThemes: () => () => {},
+        onInstancedTemplates: () => () => {},
         onCommit: () => () => {},
       } as unknown as StreamLayerHandle),
     );

@@ -17,6 +17,7 @@ import { useStreamStore } from "../../../../src/features/streaming/streamStore";
 import {
   closeStreamingLayer,
   openStreamingLayer,
+  reopenStreamingLayer,
 } from "../../../../src/features/streaming/openStreamingLayer";
 import type { StreamPlugin } from "../../../../src/features/streaming/streamPlugin";
 import { effectiveRules } from "../../../../src/features/rules/colorBy";
@@ -48,6 +49,7 @@ interface FakeHandle {
   emitAppearance: (themes: ReadonlyArray<AppearanceTheme>) => void;
   emitTypes: (types: ReadonlyArray<string>) => void;
   emitCommit: (level: number | null) => void;
+  emitInstancedTemplates: () => void;
   /** How many subscribers each fan-out still has — the observable form of
    *  "were the disposers actually run?". */
   listenerCount: () => number;
@@ -66,7 +68,12 @@ function fakeHandle(id: string): FakeHandle {
   const typesCbs: Array<(t: ReadonlyArray<string>) => void> = [];
   const appearanceCbs: Array<(t: ReadonlyArray<AppearanceTheme>) => void> = [];
   const commitCbs: Array<(v: number) => void> = [];
-  const state = { level: null as number | null, version: 0 };
+  const instancedCbs: Array<() => void> = [];
+  const state = {
+    level: null as number | null,
+    version: 0,
+    instanced: false,
+  };
   const handle = {
     id,
     grid: GRID,
@@ -105,6 +112,13 @@ function fakeHandle(id: string): FakeHandle {
       commitCbs.push(cb);
       return () => drop(commitCbs, cb);
     },
+    get hasInstancedTemplates() {
+      return state.instanced;
+    },
+    onInstancedTemplates: (cb: () => void) => {
+      instancedCbs.push(cb);
+      return () => drop(instancedCbs, cb);
+    },
     delete: deleted,
   } as unknown as StreamLayerHandle;
   return {
@@ -114,12 +128,17 @@ function fakeHandle(id: string): FakeHandle {
       ladderCbs.length +
       typesCbs.length +
       commitCbs.length +
-      appearanceCbs.length,
+      appearanceCbs.length +
+      instancedCbs.length,
     deleted,
     emitStatus: (s, m) => statusCbs.forEach((cb) => cb(s, m)),
     emitLadder: (l) => ladderCbs.forEach((cb) => cb(l)),
     emitAppearance: (t) => appearanceCbs.forEach((cb) => cb(t)),
     emitTypes: (t) => typesCbs.forEach((cb) => cb(t)),
+    emitInstancedTemplates: () => {
+      state.instanced = true;
+      instancedCbs.forEach((cb) => cb());
+    },
     emitCommit: (level) => {
       state.level = level;
       state.version += 1;
@@ -241,6 +260,22 @@ describe("openStreamingLayer", () => {
       type: "url",
       url: "https://x/yokohama-shi/",
     });
+  });
+
+  it("passes a package's implicit-geometry sidecar to the open", async () => {
+    const plugin = fakePlugin();
+    const implicitGeometries = { blob: new Blob(["i"]) };
+    await openStreamingLayer({
+      plugin,
+      format: "cityparquet",
+      source: { blob: new Blob(["v"]) },
+      implicitGeometries,
+      name: "pkg",
+      modelRef: { type: "file", fileName: "pkg" },
+    });
+    expect(plugin.openStream.mock.calls[0]![0].implicitGeometries).toBe(
+      implicitGeometries,
+    );
   });
 
   it("passes a picked folder's blobs straight through", async () => {
@@ -531,7 +566,7 @@ describe("closeStreamingLayer", () => {
     expect(plugin.remove).not.toHaveBeenCalled();
   });
 
-  it("runs the event disposers (status, ladder, types, commit, appearance), so a closed layer stops reaching the store", async () => {
+  it("runs the event disposers (status, ladder, types, commit, appearance, instanced templates), so a closed layer stops reaching the store", async () => {
     // `handle.delete()` does not clear the handle's listener sets, so without
     // these the store's closures stay reachable from the handle for as long as
     // anything holds it — and `NavaraViewport`'s `streamsRef` holds it.
@@ -543,7 +578,7 @@ describe("closeStreamingLayer", () => {
       name: "a.fcb",
       modelRef: { type: "url", url: "https://x/a.fcb" },
     });
-    expect(handles[0]!.listenerCount()).toBe(5);
+    expect(handles[0]!.listenerCount()).toBe(6);
 
     closeStreamingLayer(plugin, layerId);
     expect(handles[0]!.listenerCount()).toBe(0);
@@ -626,5 +661,74 @@ describe("openStreamingLayer appearance", () => {
       selectedAppearance: rgb,
     });
     expect(plugin2.openStream.mock.calls[0]![0].appearance).toEqual(rgb);
+  });
+});
+
+describe("openStreamingLayer template styling", () => {
+  it("opens per surface by default and records it on the layer", async () => {
+    const plugin = fakePlugin();
+    const layerId = await openStreamingLayer({
+      plugin,
+      source: { url: "https://x/a.fcb" },
+      name: "a.fcb",
+      modelRef: { type: "url", url: "https://x/a.fcb" },
+    });
+    expect(plugin.openStream.mock.calls[0]![0].templateStyle).toBe("surface");
+    const layer = useLayerStore
+      .getState()
+      .layers.find((l) => l.id === layerId)!;
+    expect(layer.templateStyle).toBe("surface");
+  });
+
+  it("seeds a restored per-instance choice into the plugin and the layer", async () => {
+    const plugin = fakePlugin();
+    const layerId = await openStreamingLayer({
+      plugin,
+      source: { url: "https://x/a.fcb" },
+      name: "a.fcb",
+      modelRef: { type: "url", url: "https://x/a.fcb" },
+      templateStyle: "instance",
+    });
+    expect(plugin.openStream.mock.calls[0]![0].templateStyle).toBe("instance");
+    const layer = useLayerStore
+      .getState()
+      .layers.find((l) => l.id === layerId)!;
+    expect(layer.templateStyle).toBe("instance");
+  });
+
+  it("mirrors the stream's report that its cells place templates", async () => {
+    const handles: FakeHandle[] = [];
+    const plugin = fakePlugin(handles);
+    const layerId = await openStreamingLayer({
+      plugin,
+      source: { url: "https://x/a.fcb" },
+      name: "a.fcb",
+      modelRef: { type: "url", url: "https://x/a.fcb" },
+    });
+    expect(useStreamStore.getState().get(layerId)!.instancedTemplates).toBe(
+      false,
+    );
+    handles[0]!.emitInstancedTemplates();
+    expect(useStreamStore.getState().get(layerId)!.instancedTemplates).toBe(
+      true,
+    );
+  });
+
+  it("reopens with the layer's template styling", async () => {
+    const handles: FakeHandle[] = [];
+    const plugin = fakePlugin(handles);
+    const layerId = await openStreamingLayer({
+      plugin,
+      source: { urls: ["https://x/building.parquet"] },
+      format: "cityparquet",
+      name: "pkg",
+      modelRef: { type: "url", url: "https://x/pkg" },
+    });
+    useLayerStore.getState().setTemplateStyle(layerId, "instance");
+    const outcome = await reopenStreamingLayer(plugin, layerId, {
+      urls: ["https://x/building.parquet", "https://x/bridge.parquet"],
+    });
+    expect(outcome).toEqual({ ok: true });
+    expect(plugin.openStream.mock.calls[1]![0].templateStyle).toBe("instance");
   });
 });
