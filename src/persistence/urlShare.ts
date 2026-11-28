@@ -1,8 +1,10 @@
 import {
   isSupportedCityModelEncoding,
   type CityModelEncoding,
+  type TemplateStyle,
 } from "@cityjson/navara-core";
 import { normalizeSelectedLods } from "../features/layers/selectedLods";
+import { normalizeTemplateStyle } from "../features/layers/templateStyle";
 import {
   normalizeTablePresentation,
   type TablePresentation,
@@ -88,6 +90,10 @@ export interface ShareableLayerState {
    * a shared source can be repackaged.
    */
   readonly families?: LayerFamiliesSnapshot;
+  /** How placed implicit-geometry templates are coloured. OPTIONAL on the
+   *  terms `colorBy` sets: written only when "instance", and filled in by
+   *  {@link readShareHash} as "surface" when absent or unknown. */
+  readonly templateStyle?: TemplateStyle;
 }
 
 /**
@@ -275,6 +281,7 @@ export function readShareHash(hash: string): ShareHashResult {
                 l.tablePresentation,
               ),
               families: normalizeFamiliesSnapshot(l.families),
+              templateStyle: normalizeTemplateStyle(l.templateStyle),
               encoding:
                 typeof l.encoding === "string" &&
                 isSupportedCityModelEncoding(l.encoding)

@@ -23,7 +23,11 @@ import {
   normalizeAttributeOrders,
   type AttributeOrders,
 } from "../features/attributes/attributeOrder";
-import type { AppearanceTheme, CityModelEncoding } from "@cityjson/navara-core";
+import type {
+  AppearanceTheme,
+  CityModelEncoding,
+  TemplateStyle,
+} from "@cityjson/navara-core";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import "./brand.css";
 import "./app.css";
@@ -70,6 +74,7 @@ import {
 import { useSelectionStore } from "../features/selection/selectionStore";
 import type { Selection } from "../domain/selection/types";
 import { useLayerStore } from "../features/layers/layerStore";
+import { templateStyleField } from "../features/layers/templateStyle";
 import {
   useGeoLayerStore,
   type GeoLayer,
@@ -269,6 +274,7 @@ interface UnavailableLayer {
   readonly attributeOrders?: AttributeOrders;
   readonly tablePresentation?: TablePresentation;
   readonly appearance: AppearanceTheme | null | undefined;
+  readonly templateStyle: TemplateStyle;
   /**
    * The saved CityParquet family choice (ruling S4), carried for the same reason
    * everything above it is: re-selecting the file must not silently reopen the
@@ -1032,6 +1038,7 @@ export function App({
           useQueryStore.getState().queries[getActiveTableKey(l.id)],
         ),
         appearance: l.selectedAppearance,
+        ...templateStyleField(l.templateStyle),
         // Ruling S4: which object families were open, and which one the table
         // panel was showing. Absent for every layer that has none.
         ...familiesField(l.id),
@@ -1240,6 +1247,7 @@ export function App({
                 attributeOrders,
                 tablePresentation,
                 appearance,
+                templateStyle: sl.templateStyle,
                 // Validated against the families the re-link's own open resolves
                 // (S4), exactly as the URL arm below does with the same field.
                 families: sl.families,
@@ -1270,6 +1278,7 @@ export function App({
                   attributeOrders,
                   tablePresentation,
                   selectedAppearance: appearance,
+                  templateStyle: sl.templateStyle,
                   // Validated against the families this open resolves (S4).
                   families: sl.families,
                 },
@@ -1447,6 +1456,7 @@ export function App({
           tablePresentation: captureTablePresentation(
             useQueryStore.getState().queries[getActiveTableKey(l.id)],
           ),
+          ...templateStyleField(l.templateStyle),
           // A shared link opens the same families on the other side (S4).
           ...familiesField(l.id),
         })),
@@ -1525,6 +1535,7 @@ export function App({
                 selectedLods: sl.selectedLods,
                 attributeOrders: sl.attributeOrders,
                 tablePresentation: sl.tablePresentation,
+                templateStyle: sl.templateStyle,
                 families: sl.families,
               },
             },
@@ -1700,6 +1711,7 @@ export function App({
                   attributeOrders: entry.attributeOrders,
                   tablePresentation: entry.tablePresentation,
                   selectedAppearance: entry.appearance,
+                  templateStyle: entry.templateStyle,
                   families: entry.families,
                 }
               : undefined,
