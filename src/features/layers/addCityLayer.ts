@@ -15,7 +15,7 @@ import { type AttributeOrders } from "../attributes/attributeOrder";
  * when it sees the new layer, because their rows arrive cell by cell.
  */
 
-import type { AppearanceTheme } from "@cityjson/navara-core";
+import type { AppearanceTheme, TemplateStyle } from "@cityjson/navara-core";
 import type { CityModel } from "../../domain/citymodel/types";
 import {
   decodeModelBytes,
@@ -48,6 +48,8 @@ export interface AddCityLayerInput {
   readonly attributeOrders?: AttributeOrders;
   readonly tablePresentation?: TablePresentation;
   readonly selectedAppearance?: AppearanceTheme | null;
+  /** Absent means per surface. */
+  readonly templateStyle?: TemplateStyle;
   readonly selectedLods?: readonly string[];
   /** What DuckDB should build this layer's table from. */
   readonly duckdb: LayerTableSource;
@@ -153,6 +155,7 @@ export function addCityLayer(input: AddCityLayerInput): string {
     attributeOrders: input.attributeOrders,
     tablePresentation: input.tablePresentation,
     selectedAppearance: input.selectedAppearance,
+    templateStyle: input.templateStyle,
     selectedLods: input.selectedLods,
   });
   const warn = (error: unknown): void => {

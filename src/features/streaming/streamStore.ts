@@ -76,6 +76,11 @@ export interface StreamState {
    *  from `handle.onAppearanceThemes` — learned like the ladder, and what the
    *  layer row's appearance dropdown offers for a streaming layer. */
   readonly appearanceThemes: ReadonlyArray<AppearanceTheme>;
+  /** Whether any cell has arrived that places implicit-geometry templates,
+   *  from `handle.onInstancedTemplates`. It gates the Style panel's "Template
+   *  styling" control. Optional, reading as `false`, so fixtures that build a
+   *  `StreamState` by hand need not state it. */
+  readonly instancedTemplates?: boolean;
   readonly status: StreamStatus;
   readonly message: string | null;
   /** Bumped on every cell commit. The ONLY thing that changes on a commit —
@@ -126,6 +131,9 @@ export interface StreamStoreActions {
     layerId: string,
     themes: ReadonlyArray<AppearanceTheme>,
   ) => void;
+  /** Records that the stream's cells place templates. A no-op for an
+   *  unregistered layer id, or one already recorded. */
+  setInstancedTemplates: (layerId: string) => void;
   /** Mirrors `handle.level` after a commit. Separate from `bumpVersion`
    *  because the two have different audiences — `LodSelector` re-renders on
    *  the level, everything else on the version — and Zustand notifies per
@@ -220,6 +228,18 @@ export const useStreamStore = create<StreamStore>((set, getState) => ({
         streams: {
           ...s.streams,
           [layerId]: { ...entry, appearanceThemes: themes },
+        },
+      };
+    }),
+
+  setInstancedTemplates: (layerId) =>
+    set((s) => {
+      const entry = s.streams[layerId];
+      if (!entry || entry.instancedTemplates) return s;
+      return {
+        streams: {
+          ...s.streams,
+          [layerId]: { ...entry, instancedTemplates: true },
         },
       };
     }),

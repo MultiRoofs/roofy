@@ -501,6 +501,7 @@ export async function prepareDerivedCityLayer(input: {
         unmatchedColor: parent.unmatchedColor,
         styleExpression: parent.styleExpression ?? null,
         selectedAppearance: parent.selectedAppearance,
+        templateStyle: parent.templateStyle,
         insertAfterId: parent.id,
         derivedFrom: {
           layerId: parent.id,

@@ -23,7 +23,11 @@
  * format: their word stands, and the parser then says what is wrong.
  */
 
-import type { AppearanceTheme, CityModelEncoding } from "@cityjson/navara-core";
+import type {
+  AppearanceTheme,
+  CityModelEncoding,
+  TemplateStyle,
+} from "@cityjson/navara-core";
 import {
   SNIFF_BYTES,
   cityFormat,
@@ -101,6 +105,8 @@ export interface CityLayerSettings {
   readonly tablePresentation?: TablePresentation;
   /** Kept only if the source carries that theme. */
   readonly selectedAppearance?: AppearanceTheme | null;
+  /** Absent means per surface. */
+  readonly templateStyle?: TemplateStyle;
   /** A CityParquet package's object-family choice (ruling S4), validated
    *  against the families the open resolves. */
   readonly families?: {
@@ -234,6 +240,7 @@ function creationSettings(settings: CityLayerSettings) {
     attributeOrders: settings.attributeOrders,
     tablePresentation: settings.tablePresentation,
     selectedAppearance: settings.selectedAppearance,
+    templateStyle: settings.templateStyle,
   };
 }
 
