@@ -89,6 +89,7 @@ function fakePlugin(): StreamPlugin & {
       onLadder: () => () => {},
       onTypes: () => () => {},
       onAppearanceThemes: () => () => {},
+      onInstancedTemplates: () => () => {},
       onCommit: () => () => {},
     } as unknown as StreamLayerHandle),
   );
@@ -256,6 +257,7 @@ describe("addCityParquetLayerFromUrl — object families", () => {
         onLadder: () => () => {},
         onTypes: () => () => {},
         onAppearanceThemes: () => () => {},
+        onInstancedTemplates: () => () => {},
         onCommit: () => () => {},
       } as unknown as StreamLayerHandle),
     );

@@ -100,6 +100,7 @@ function fakeHandle(
     onLadder: () => () => {},
     onTypes: () => () => {},
     onAppearanceThemes: () => () => {},
+    onInstancedTemplates: () => () => {},
     onCommit: () => () => {},
     delete: deleted,
   } as unknown as StreamLayerHandle;

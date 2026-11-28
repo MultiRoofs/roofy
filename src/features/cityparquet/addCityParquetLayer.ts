@@ -125,6 +125,7 @@ function openStream(
         attributeOrders: settings.attributeOrders,
         tablePresentation: settings.tablePresentation,
         selectedAppearance: settings.selectedAppearance,
+        templateStyle: settings.templateStyle,
       });
       // The table presentation, ONTO THE ACTIVE FAMILY's key. `addLayer` restored
       // it under the bare layer id, which is the one key no reader of a family

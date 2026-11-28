@@ -185,6 +185,7 @@ function fakeHandle(id: string): StreamLayerHandle {
     onLadder: () => () => undefined,
     onTypes: () => () => undefined,
     onAppearanceThemes: () => () => {},
+    onInstancedTemplates: () => () => {},
     appearanceThemes: [],
     onCommit: () => () => undefined,
   } as unknown as StreamLayerHandle;

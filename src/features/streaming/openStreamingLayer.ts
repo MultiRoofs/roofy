@@ -32,7 +32,7 @@ import { type AttributeOrders } from "../attributes/attributeOrder";
  * A `File` already IS a `Blob`, so passing it straight through (as this
  * module and its callers do) satisfies that without any extra step.
  */
-import type { AppearanceTheme } from "@cityjson/navara-core";
+import type { AppearanceTheme, TemplateStyle } from "@cityjson/navara-core";
 import type {
   OpenStreamOptions,
   StreamLayerHandle,
@@ -42,6 +42,7 @@ import type {
 import { useStreamStore } from "./streamStore";
 import type { StreamPlugin } from "./streamPlugin";
 import { useLayerStore } from "../layers/layerStore";
+import { normalizeTemplateStyle } from "../layers/templateStyle";
 import { STREAMED_SOURCE } from "../layers/cityLayerSource";
 import type { CityModel } from "../../domain/citymodel/types";
 import type { CityModelReference } from "../../persistence/types";
@@ -99,6 +100,8 @@ export interface OpenStreamingLayerInput {
   /** A restored choice. `undefined` (a fresh open) means "the first texture
    *  theme the stream reports"; `null` means plain colours, deliberately. */
   readonly selectedAppearance?: AppearanceTheme | null;
+  /** A restored "Template styling" choice; absent means per surface. */
+  readonly templateStyle?: TemplateStyle;
 }
 
 /**
@@ -149,6 +152,7 @@ export async function openStreamingLayer(
   // equal-but-distinct array the first `syncStreamState` reads as a change.
   const styling = { rules, ...colorBy };
   const format = input.format ?? "flatcitybuf";
+  const templateStyle = normalizeTemplateStyle(input.templateStyle);
   const handle = await input.plugin.openStream({
     id,
     source: input.source,
@@ -167,6 +171,7 @@ export async function openStreamingLayer(
     // Seeded before the first commit, so a restored textured layer's first
     // cells are already baked with images.
     appearance: input.selectedAppearance ?? null,
+    templateStyle,
   });
 
   const model: CityModel = {
@@ -195,6 +200,7 @@ export async function openStreamingLayer(
     // A streaming layer's model is a stub, so the store cannot pick a load
     // default here; `onAppearanceThemes` below does, once themes are known.
     selectedAppearance: input.selectedAppearance ?? null,
+    templateStyle,
   });
   // A fresh open (no restored choice) adopts the first texture theme the
   // stream reports, exactly as a static textured layer opens textured.
@@ -209,7 +215,7 @@ export async function openStreamingLayer(
 }
 
 /**
- * Subscribe a handle's four reports and publish it under `layerId`.
+ * Subscribe a handle's reports and publish it under `layerId`.
  *
  * Shared by the first open and by {@link reopenStreamingLayer}, because a
  * REPLACEMENT handle has to be wired exactly like an original one: the store
@@ -263,6 +269,11 @@ function registerStreamHandle(
       store.setLevel(layerId, handle.level);
       store.bumpVersion(layerId);
     }),
+    // Learned, not declared: the Style panel offers "Template styling" once a
+    // cell has arrived that places templates.
+    handle.onInstancedTemplates(() =>
+      useStreamStore.getState().setInstancedTemplates(layerId),
+    ),
   ];
 
   // Seeded from the handle's CURRENT values rather than from constants,
@@ -284,6 +295,7 @@ function registerStreamHandle(
     types: handle.typesSeen,
     typesVersion: 0,
     appearanceThemes: handle.appearanceThemes,
+    instancedTemplates: handle.hasInstancedTemplates,
     status: handle.status,
     message: handle.message,
     version: handle.version,
@@ -371,6 +383,7 @@ export async function reopenStreamingLayer(
       visible: layer.visible,
       hiddenTypes: layer.hiddenTypes,
       appearance: layer.selectedAppearance,
+      templateStyle: normalizeTemplateStyle(layer.templateStyle),
     });
   } catch (error) {
     return {
