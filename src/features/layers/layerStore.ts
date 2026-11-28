@@ -1,4 +1,5 @@
 import { normalizeSelectedLods } from "./selectedLods";
+import { normalizeTemplateStyle } from "./templateStyle";
 import { useQueryStore } from "../query/queryStore";
 import { type TablePresentation } from "../query/tablePresentation";
 import {
@@ -16,6 +17,7 @@ import { create } from "zustand";
 import {
   appearanceThemesEqual,
   toplevelCityObjectType,
+  type TemplateStyle,
 } from "@cityjson/navara-core";
 import type {
   AppearanceTheme,
@@ -156,6 +158,16 @@ export interface Layer {
    */
   readonly selectedAppearance: AppearanceTheme | null;
   /**
+   * How the layer's instanced templates (implicit geometry: trees, street
+   * furniture) are styled: `"surface"` colours and highlights each surface
+   * of each placed object, `"instance"` each placed object as a whole, with
+   * one style slot per placement instead of one per surface. Set by
+   * `addLayer` ("surface" unless restored otherwise); absent reads as
+   * "surface". Pushed to the plugin's `setTemplateStyle` by `handleSync`;
+   * captured in snapshots and share links.
+   */
+  readonly templateStyle?: TemplateStyle;
+  /**
    * Null for every ordinary layer. REQUIRED rather than optional, so the
    * snapshot filter, the state line and the layer-list marker are all reading
    * a field the compiler made every fixture answer for. NOT added to
@@ -274,6 +286,8 @@ export interface LayerStoreActions {
   /** Draw `theme` (one of {@link Layer.appearanceThemes}) or `null` for
    *  plain colours. */
   setLayerAppearance: (layerId: string, theme: AppearanceTheme | null) => void;
+  /** See {@link Layer.templateStyle}. */
+  setTemplateStyle: (layerId: string, style: TemplateStyle) => void;
   /** Streaming layers only in practice — a static layer has nothing to
    *  follow the camera with. See {@link Layer.cameraSync}. */
   setCameraSync: (layerId: string, enabled: boolean) => void;
@@ -417,7 +431,7 @@ export const useLayerStore = create<LayerStore>((set) => ({
     // An INSTRUCTION to the store, not a field of a layer — pulled out of the
     // input so the spread below cannot carry it into the record (and thence
     // into every `Layer` comparison and the snapshot's field list).
-    const { insertAfterId, ...rest } = input;
+    const { insertAfterId, templateStyle, ...rest } = input;
     set((state) => {
       // Typed `: Layer`, not `as Layer`: this is the one construction site of
       // the record, and the annotation is what makes a new REQUIRED field
@@ -448,6 +462,8 @@ export const useLayerStore = create<LayerStore>((set) => ({
           : computeAvailableObjectTypes(input.model),
         appearanceThemes,
         selectedAppearance,
+        // Validated: a restore or a share link may carry anything.
+        templateStyle: normalizeTemplateStyle(templateStyle),
         ...colorBy,
       };
       // §6.2: a derived layer is "inserted directly under its target in the
@@ -545,6 +561,17 @@ export const useLayerStore = create<LayerStore>((set) => ({
         l.id === layerId ? { ...l, selectedAppearance: theme } : l,
       ),
     })),
+
+  setTemplateStyle: (layerId, style) =>
+    set((state) => {
+      const layer = state.layers.find((l) => l.id === layerId);
+      if (!layer || (layer.templateStyle ?? "surface") === style) return state;
+      return {
+        layers: state.layers.map((l) =>
+          l.id === layerId ? { ...l, templateStyle: style } : l,
+        ),
+      };
+    }),
 
   setLodMode: (layerId, mode) =>
     set((state) => ({
