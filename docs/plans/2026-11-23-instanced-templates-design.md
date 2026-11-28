@@ -32,9 +32,6 @@ holds the runs.
 
 - Fewer triangles per frame. An instanced draw rasterises the same triangles;
   culling by distance or impostors is separate work.
-- One style entry per instance. Every placed surface keeps its own slot (see
-  "Slots"); a cheaper two-level style is a later decision with a behaviour
-  trade-off.
 - Instancing textured templates under a texture theme, and mirrored
   placements. Both are drawn baked, as today.
 
@@ -54,8 +51,8 @@ holds the runs.
    colour one surface of one instance differently from the same surface of
    another, and a single surface of an instance cannot be highlighted alone.
 
-2 is chosen because it changes no behaviour. 3 is put to the maintainer with
-the numbers 2 produces.
+2 is the default because it changes no behaviour. 3 is a setting of the
+layer (see "Style per instance").
 
 ## Model (`navara-core`)
 
@@ -153,6 +150,43 @@ To verify in a browser, because the engine patches `ShaderLib` and the shadow
 pass: instances are lit, cast and receive shadows, write the G-buffer, and
 hide.
 
+## Style per instance
+
+A layer's `templateStyle` is `"surface"` (the default, everything above) or
+`"instance"`. It is part of the layer's configuration: stored with the layer,
+saved and shared with it, and set from the Style panel, which shows the
+control only for a layer that has templates.
+
+Under `"instance"` an instanced placement has ONE slot, and each drawn surface
+of a template has one slot shared by every placement:
+
+- **Slots.** The slot tables gain, after the ordinary slots, one slot per
+  drawn template surface (`slotObjects` is `NO_OBJECT`, 0xFFFFFFFF; its colour
+  is the surface's base colour) and one slot per instance (`slotObjects` is
+  the object, `slotSurfaces` is `WHOLE_OBJECT`, 0xFFFFFFFF). An entry's
+  `slotBase` then names the instance's slot, and the entry carries
+  `templateSlotBase`, the slot of the template's first drawn surface.
+  `CityMeshArrays` says which mode built it.
+- **Shader.** The instance's texel gives the flags (hidden, selected, hovered)
+  and, when its `SLOT_OVERRIDE` flag is set, the colour; otherwise the colour
+  is the template surface's texel (`templateSlotBase + citySlot`).
+- **Colour.** The style evaluator runs once per instance per distinct
+  semantic type of its template, on the first drawn surface of that type, in
+  template order. The first colour it returns colours the whole instance
+  (`SLOT_OVERRIDE`); when it returns none, the instance shows its template's
+  base colours. A rule therefore colours a tree as a whole, never one of its
+  surfaces.
+- **Highlight.** A selection or a hover of an instance's object, or of any
+  surface of it, highlights the whole instance.
+- **Picking** is unchanged: a hit still resolves to the object and the exact
+  surface index through `vertexSurface`.
+- **Hiding and filters** are per object, as before.
+- Baked placements (mirrored, textured, over 1 km) and ordinary surfaces are
+  styled per surface in both modes.
+
+Changing the setting rebuilds the layer's mesh arrays, as a LoD change does;
+a streamed layer re-bakes its cells the same way.
+
 ## Streaming
 
 The worker bakes a cell through the same `buildCityMeshArrays`, so a cell
@@ -172,3 +206,7 @@ and hands its templates to the decode.
   instance is skipped.
 - The existing implicit-geometry tests keep their meaning through the
   accessor.
+- Style per instance: the slot count is ordinary slots + template surfaces +
+  instances; a rule colours a whole instance; selecting one surface of an
+  instance flags the instance's slot; a ray still returns the exact surface;
+  the default mode builds the same arrays as before.
